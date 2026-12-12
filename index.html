@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#050a14">
+<link rel="manifest" href="manifest.json">
+<title>ARCHER AI</title>
+<style>
+:root{--bg:#050a14;--g:#00ff66;--c:#00e5ff;--o:#ff8a00;--y:#ffc107;--card:#0a1220}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:#fff;font-family:ui-monospace,Menlo,Consolas,monospace}
+#app{height:100dvh;display:flex;flex-direction:column;padding:14px 14px 10px;gap:8px;max-width:520px;margin:auto}
+.head{display:flex;justify-content:space-between;align-items:center;color:var(--g);font-weight:700;letter-spacing:2px}
+.dot{width:14px;height:14px;border-radius:50%;background:var(--g);box-shadow:0 0 10px var(--g)}
+.row{display:flex;gap:8px}
+.chip{flex:1;background:transparent;border:2px solid var(--col,var(--g));color:var(--col,var(--g));font:700 11px ui-monospace,monospace;padding:10px 6px;border-radius:20px;letter-spacing:1px}
+.chip:active{background:#ffffff14}
+.lbl{font-size:10px;color:var(--g);font-weight:700;letter-spacing:1px}
+#tr{flex:1.1;min-height:90px;overflow:auto;border:2px solid var(--g);border-radius:12px;background:var(--card);padding:10px;font-size:13px;line-height:1.45;white-space:pre-wrap;box-shadow:0 0 14px #00ff6633 inset}
+.mid{flex:1.6;display:flex;align-items:center;min-height:170px}
+.nodes{display:flex;flex-direction:column;gap:10px;width:96px}
+#orbwrap{flex:1;height:100%;position:relative}
+canvas{width:100%;height:100%;display:block}
+.bar{display:flex;align-items:center;gap:10px}
+#st{flex:1;color:var(--y);font-weight:700;font-size:12px;letter-spacing:2px}
+#tg{flex:0 0 110px}
+.cards{display:flex;gap:8px}
+.card{flex:1;height:92px;overflow:hidden;border:2px solid var(--col);border-radius:12px;background:var(--card);padding:8px 10px;font-size:11px;line-height:1.4}
+.card b{display:block;color:var(--col);font-size:10px;letter-spacing:1px;margin-bottom:3px}
+#chatrow{display:none;gap:8px}
+#chatrow input{flex:1}
+input,textarea{background:#0a1220;color:#fff;border:2px solid #234;border-radius:10px;padding:10px;font:13px ui-monospace,monospace;width:100%}
+.modal{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
+.modal.on{display:flex}
+.box{background:#0d1626;border:2px solid var(--g);border-radius:14px;padding:16px;width:100%;max-width:480px;max-height:86dvh;overflow:auto}
+.box h3{margin:0 0 10px;color:var(--g);font-size:14px;letter-spacing:1px}
+.box label{display:block;font-size:11px;color:#9ab;margin:10px 0 4px}
+.nw{background:#2a4488;border:2px solid #3a5aa8;border-radius:10px;padding:10px;margin:8px 0;font-size:12px}
+.nw a{color:#fff;text-decoration:none;font-weight:700}
+.nw small{display:block;color:#dde6ff;margin-top:4px;font-size:11px}
+.li{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #234;font-size:13px}
+.li button{background:none;border:0;color:var(--o);font-size:16px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="head"><span>ARCHER AI</span><span class="dot"></span></div>
+  <div class="row">
+    <button class="chip" style="--col:var(--c)" id="bCam">CAMERA</button>
+    <button class="chip" style="--col:var(--y)" id="bNews">NEWS</button>
+    <button class="chip" style="--col:var(--g)" id="bShare">SHARE</button>
+  </div>
+  <div class="lbl">TRANSCRIPT</div>
+  <div id="tr">START chepe kotha bolo ba CHAT-e likho...</div>
+  <div class="mid">
+    <div class="nodes">
+      <button class="chip" style="--col:var(--c)" id="bMem">MEMORY</button>
+      <button class="chip" style="--col:var(--o)" id="bChat">CHAT</button>
+      <button class="chip" style="--col:#ccc" id="bSoul">SOUL</button>
+      <button class="chip" style="--col:var(--g)" id="bSet">SETTINGS</button>
+    </div>
+    <div id="orbwrap"><canvas id="orb"></canvas></div>
+  </div>
+  <div id="chatrow" class="row"><input id="chatIn" placeholder="Likhe bolo..."><button class="chip" style="--col:var(--o);flex:0 0 70px" id="chatGo">SEND</button></div>
+  <div class="bar"><div id="st">IDLE</div><button class="chip" id="tg">START</button></div>
+  <div class="cards">
+    <div class="card" style="--col:var(--o)" id="cNews"><b>TODAY HEADLINES</b><span id="hl">Headline nai</span></div>
+    <div class="card" style="--col:var(--g)" id="cTask"><b>TODAY TASKS</b><span id="tk">Kono task nai</span></div>
+  </div>
+</div>
+<div class="modal" id="modal"><div class="box" id="mbox"></div></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const LS={get:(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const S={
+  get key(){return LS.get('key','')},set key(v){LS.set('key',v.trim())},
+  get model(){return LS.get('model','')},set model(v){LS.set('model',v.trim())},
+  get name(){return LS.get('name','')},set name(v){LS.set('name',v.trim())},
+  get lang(){return LS.get('lang','bn')},set lang(v){LS.set('lang',v)},
+  get soul(){return LS.get('soul','Tumi ARCHER, user-er personal AI assistant. Bondhur moto, chotto kore, smart bhabe kotha bolo. Thikthak, ektu mojar, kintu kaaj-e serious.')},set soul(v){LS.set('soul',v)},
+  get mem(){return LS.get('mem',[])},set mem(v){LS.set('mem',v)},
+  get tasks(){return LS.get('tasks',[])},set tasks(v){LS.set('tasks',v)}
+};
+let active=false,busy=false,rec=null,hist=[],logTxt='',news=[];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- orb ---------- */
+const cv=$('#orb'),cx=cv.getContext('2d');let state='idle',t=0;
+const N=420,P=[];for(let i=0;i<N;i++){const y=1-2*(i+.5)/N,r=Math.sqrt(1-y*y),th=Math.PI*(3-Math.sqrt(5))*i;P.push([Math.cos(th)*r,y,Math.sin(th)*r])}
+const COL={idle:'#ffc107',listening:'#00ff66',thinking:'#00e5ff',speaking:'#ff8a00'};
+function draw(){
+  const d=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;
+  if(cv.width!==w*d||cv.height!==h*d){cv.width=w*d;cv.height=h*d}
+  cx.setTransform(d,0,0,d,0,0);cx.clearRect(0,0,w,h);
+  t+={idle:.01,listening:.025,thinking:.06,speaking:.04}[state];
+  const R=Math.min(w,h)*.38*(state==='speaking'?1+.07*Math.sin(t*12):state==='listening'?1+.03*Math.sin(t*6):1);
+  const mx=w/2,my=h/2,c=COL[state];
+  cx.strokeStyle=c;cx.globalAlpha=.6;cx.lineWidth=2;
+  cx.beginPath();cx.ellipse(mx,my,R*1.12,R*.45,0,0,7);cx.stroke();
+  cx.beginPath();cx.ellipse(mx,my,R*1.12,R*.45,-.5,0,7);cx.stroke();
+  const ca=Math.cos(t),sa=Math.sin(t);cx.fillStyle=c;
+  for(const p of P){const x=p[0]*ca+p[2]*sa,z=-p[0]*sa+p[2]*ca,dp=(z+1)/2;
+    cx.globalAlpha=.25+.75*dp;cx.beginPath();cx.arc(mx+x*R,my+p[1]*R,.8+1.4*dp,0,7);cx.fill()}
+  cx.globalAlpha=1;requestAnimationFrame(draw)
+}draw();
+function setState(s,txt){state=s;$('#st').textContent=txt}
+
+/* ---------- ui helpers ---------- */
+function addLog(who,txt){logTxt+=who+': '+txt+'\n\n';if(logTxt.length>6000)logTxt=logTxt.slice(-6000);const e=$('#tr');e.textContent=logTxt.trim();e.scrollTop=e.scrollHeight}
+function refresh(){
+  const t=S.tasks;$('#tk').innerHTML=t.length?t.slice(0,3).map(x=>'• '+esc(x)).join('<br>'):'Kono task nai';
+  $('#hl').innerHTML=news.length?news.slice(0,2).map(x=>'• '+esc(x.title.slice(0,48))).join('<br>'):'Headline nai';
+}
+function modal(html){$('#mbox').innerHTML=html;$('#modal').classList.add('on')}
+function closeModal(){$('#modal').classList.remove('on')}
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
+window.closeModal=closeModal;
+
+/* ---------- speech ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function langTag(){return S.lang==='bn'?'bn-BD':'en-US'}
+function listen(){
+  if(!active||busy)return;
+  if(!SR){stopAll();noMic();return}
+  rec=new SR();rec.lang=langTag();rec.interimResults=false;rec.maxAlternatives=1;
+  rec.onstart=()=>setState('listening','LISTENING');
+  rec.onresult=e=>{const tx=e.results[0][0].transcript;if(tx&&tx.trim())handleUser(tx.trim())};
+  rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){alert('Mic permission dao');stopAll()}};
+  rec.onend=()=>{if(active&&!busy)setTimeout(listen,400)};
+  try{rec.start()}catch(e){}
+}
+function noMic(){$('#chatrow').style.display='flex';addLog('ARCHER','Ei app-e (WebView) mic-er auto listen cholbe na. Niche likho, ba keyboard-er mic dabiye bolo. Ami uttor bole dibo.')}
+function startAll(){if(!SR){noMic();return}active=true;$('#tg').textContent='STOP';$('#tg').style.setProperty('--col','red');listen()}
+function stopAll(){active=false;try{rec&&rec.abort()}catch(e){};speechSynthesis.cancel();busy=false;$('#tg').textContent='START';$('#tg').style.removeProperty('--col');setState('idle','IDLE')}
+$('#tg').onclick=()=>active?stopAll():startAll();
+function speak(text){
+  if(!text||!window.speechSynthesis){done();return}
+  setState('speaking','SPEAKING');
+  const u=new SpeechSynthesisUtterance(text);u.lang=langTag();
+  u.onend=u.onerror=done;speechSynthesis.cancel();speechSynthesis.speak(u)
+}
+function done(){busy=false;if(active){setState('listening','LISTENING');setTimeout(listen,300)}else setState('idle','IDLE')}
+
+/* ---------- brain ---------- */
+function system(){
+  const mem=S.mem.map(x=>'- '+x).join('\n')||'(kichu nai)',tk=S.tasks.map(x=>'- '+x).join('\n')||'(kichu nai)';
+  return `${S.soul}
+User-er naam: ${S.name||'jani na'}.
+Default bhasha: ${S.lang==='bn'?'Bangla (user jodi English-e bole, English-e uttor dao)':'English'}. Uttor chhoto rakho, mukhe bolar moto; markdown/emoji dio na.
+
+Tumi browser/PWA-te chalo. SHUDHU ekta JSON object dao, onno kichu na:
+{"reply":"<ja bolbe>","actions":[ ... ]}
+Action type:
+{"type":"call","number":"01xxxxxxxxx"}  (phone dialer-e call khole; contact naam hole memory theke number nao, na thakle jiggesh koro)
+{"type":"whatsapp","number":"01xxxxxxxxx","text":"message"}  (WhatsApp chat khole message likhe dey)
+{"type":"sms","number":"01xxxxxxxxx","text":"message"}
+{"type":"search","query":"..."}
+{"type":"open_url","url":"https://..."}
+{"type":"news"}
+{"type":"add_task","text":"..."}
+{"type":"remember","text":"..."}  (naam+number-o rakho, jemon "Rahim: 01712345678")
+Action na lagle "actions":[]. Guess kore pathiyo na; na bujhle jiggesh koro.
+
+Memory:
+${mem}
+
+Tasks:
+${tk}`;
+}
+async function ask(){
+  if(!S.key)return{reply:'Age Settings-e API key dao. Key chhara shudhu chhoto command cholbe (news, task, search, call 01...).',actions:[]};
+  let h=hist.slice(-14);while(h.length&&h[0].role!=='user')h.shift();
+  if(!S.key.startsWith('sk-ant')){
+    const m=(S.model&&!S.model.startsWith('claude'))?S.model:'gemini-2.5-flash';
+    const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',
+      headers:{'content-type':'application/json','x-goog-api-key':S.key},
+      body:JSON.stringify({system_instruction:{parts:[{text:system()}]},
+        contents:h.map(x=>({role:x.role==='assistant'?'model':'user',parts:[{text:x.content}]})),
+        generationConfig:{responseMimeType:'application/json'}})});
+    const j=await r.json();
+    if(!r.ok)return{reply:'Error: '+(j.error&&j.error.message||r.status),actions:[]};
+    const raw=((j.candidates||[])[0]||{content:{parts:[{text:''}]}}).content.parts.map(p=>p.text||'').join(''),a=raw.indexOf('{'),b=raw.lastIndexOf('}');
+    try{const o=JSON.parse(raw.slice(a,b+1));return{reply:o.reply||'',actions:o.actions||[]}}catch(e){return{reply:raw.trim()||'Bujhte parlam na',actions:[]}}
+  }
+  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{
+    'content-type':'application/json','x-api-key':S.key,'anthropic-version':'2023-06-01',
+    'anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify({model:S.model||'claude-sonnet-5-5',max_tokens:700,system:system(),messages:h})});
+  const j=await r.json();
+  if(!r.ok)return{reply:'Error: '+(j.error&&j.error.message||r.status),actions:[]};
+  const raw=j.content[0].text,a=raw.indexOf('{'),b=raw.lastIndexOf('}');
+  try{const o=JSON.parse(raw.slice(a,b+1));return{reply:o.reply||'',actions:o.actions||[]}}catch(e){return{reply:raw.trim(),actions:[]}}
+}
+
+/* ---------- offline commands (key lagbe na) ---------- */
+function offline(t){
+  const x=t.trim(),l=x.toLowerCase();let m;
+  const D=s=>s.replace(/[০-৯]/g,c=>'০১২৩৪৫৬৭৮৯'.indexOf(c));
+  if(/(news|নিউজ|খবর)/i.test(l)&&x.length<30)return{reply:'Nao, news dekhachhi.',actions:[{type:'news'}]};
+  if(m=x.match(/^(?:task|টাস্ক|কাজ)\s+(?:add\s+)?(.+)/i))return{reply:'Task-e rakhlam.',actions:[{type:'add_task',text:m[1]}]};
+  if(m=x.match(/^(?:search|সার্চ|খোঁজো|খুঁজো)\s+(.+)/i))return{reply:'Search korchhi.',actions:[{type:'search',query:m[1]}]};
+  if(m=D(x).match(/^(?:call|কল)\s*(?:dao|দাও)?\s*([+\d][\d\s-]{6,})/i))return{reply:'Call korchhi.',actions:[{type:'call',number:m[1].replace(/\D/g,'')}]};
+  if(m=x.match(/^(?:remember|মনে রাখো|mone rakho)\s+(.+)/i))return{reply:'Mone rakhlam.',actions:[{type:'remember',text:m[1]}]};
+  if(m=x.match(/^(?:open|ওপেন|খোলো)\s+(youtube|facebook|google|ইউটিউব|ফেসবুক|গুগল)/i)){const u={youtube:'https://m.youtube.com',ইউটিউব:'https://m.youtube.com',facebook:'https://m.facebook.com',ফেসবুক:'https://m.facebook.com',google:'https://google.com',গুগল:'https://google.com'}[m[1].toLowerCase()];return{reply:'Khulchhi.',actions:[{type:'open_url',url:u}]}}
+  return null;
+}
+async function handleUser(text){
+  busy=true;addLog('YOU',text);hist.push({role:'user',content:text});setState('thinking','THINKING');
+  let res=offline(text);if(!res){try{res=await ask()}catch(e){res={reply:'Network error: '+e.message,actions:[]}}}
+  hist.push({role:'assistant',content:res.reply||'ok'});addLog('ARCHER',res.reply);
+  const later=[];for(const a of res.actions)later.push(a);
+  refresh();
+  speak(res.reply);
+  // browser/phone app khulle page background-e jay, tai kotha shesh hole 1.2s por action chalai
+  setTimeout(()=>runActions(later),Math.min(6000,800+res.reply.length*60));
+}
+function num(n){let d=String(n||'').replace(/\D/g,'');if(/^01\d{9}$/.test(d))d='88'+d;return d}
+function runActions(list){
+  for(const a of list){
+    try{switch(a.type){
+      case'add_task':S.tasks=[...S.tasks,a.text];break;
+      case'remember':S.mem=[...S.mem,a.text];break;
+      case'news':showNews();break;
+      case'search':location.href='https://www.google.com/search?q='+encodeURIComponent(a.query);return;
+      case'open_url':location.href=a.url;return;
+      case'call':location.href='tel:'+(a.number||'');return;
+      case'sms':location.href='sms:'+(a.number||'')+'?body='+encodeURIComponent(a.text||'');return;
+      case'whatsapp':location.href='https://wa.me/'+num(a.number)+'?text='+encodeURIComponent(a.text||'');return;
+    }}catch(e){}
+  }refresh()
+}
+
+/* ---------- news ---------- */
+async function loadNews(open){
+  try{
+    const u='https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent('https://news.google.com/rss/search?q=artificial+intelligence&hl=en-US&gl=US&ceid=US:en');
+    const j=await (await fetch(u)).json();
+    news=(j.items||[]).slice(0,12).map(i=>({title:i.title,desc:(i.description||'').replace(/<[^>]+>/g,'').trim(),link:i.link}));
+    refresh();if(open)showNews()
+  }catch(e){if(open)modal('<h3>Information panel</h3>News load hoyni (internet check koro).<br><br><button class="chip" onclick="closeModal()">CLOSE</button>')}
+}
+function showNews(){
+  if(!news.length){loadNews(true);return}
+  modal('<h3>Information panel</h3>'+news.map(n=>`<div class="nw"><a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.title)}</a><small>${esc(n.desc.slice(0,150))}</small></div>`).join('')+'<button class="chip" onclick="closeModal()">CLOSE</button>')
+}
+
+/* ---------- dialogs ---------- */
+$('#bNews').onclick=$('#cNews').onclick=showNews;
+$('#bCam').onclick=()=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.capture='environment';i.click()};
+$('#bShare').onclick=()=>{if(navigator.share)navigator.share({text:logTxt}).catch(()=>{});else navigator.clipboard&&navigator.clipboard.writeText(logTxt)};
+$('#bChat').onclick=()=>{const r=$('#chatrow');r.style.display=r.style.display==='flex'?'none':'flex';$('#chatIn').focus()};
+const sendChat=()=>{const v=$('#chatIn').value.trim();if(v&&!busy){$('#chatIn').value='';handleUser(v)}};
+$('#chatGo').onclick=sendChat;$('#chatIn').addEventListener('keydown',e=>{if(e.key==='Enter')sendChat()});
+$('#bSoul').onclick=()=>{modal(`<h3>SOUL</h3><textarea id="soulT" rows="6">${esc(S.soul)}</textarea><br><br><div class="row"><button class="chip" id="soulS">SAVE</button><button class="chip" style="--col:#999" onclick="closeModal()">CANCEL</button></div>`);$('#soulS').onclick=()=>{S.soul=$('#soulT').value;closeModal()}};
+function memDlg(){const m=S.mem;modal('<h3>MEMORY</h3>'+(m.length?m.map((x,i)=>`<div class="li"><span>${esc(x)}</span><button data-i="${i}">✕</button></div>`).join(''):'Kichu mone rakhini. Bolo: "Rahim-er number 017... mone rakho"')+'<br><div class="row"><button class="chip" id="memAdd">ADD</button><button class="chip" style="--col:#999" onclick="closeModal()">CLOSE</button></div>');
+  document.querySelectorAll('#mbox .li button').forEach(b=>b.onclick=()=>{const a=S.mem;a.splice(+b.dataset.i,1);S.mem=a;memDlg()});
+  $('#memAdd').onclick=()=>{const v=prompt('Ki mone rakhbo? (jemon Rahim: 01712345678)');if(v){S.mem=[...S.mem,v];memDlg()}}}
+$('#bMem').onclick=memDlg;
+function taskDlg(){const t=S.tasks;modal('<h3>TASKS (✕ = done)</h3>'+(t.length?t.map((x,i)=>`<div class="li"><span>${esc(x)}</span><button data-i="${i}">✕</button></div>`).join(''):'Kono task nai')+'<br><div class="row"><button class="chip" id="tAdd">ADD</button><button class="chip" style="--col:#999" onclick="closeModal()">CLOSE</button></div>');
+  document.querySelectorAll('#mbox .li button').forEach(b=>b.onclick=()=>{const a=S.tasks;a.splice(+b.dataset.i,1);S.tasks=a;taskDlg();refresh()});
+  $('#tAdd').onclick=()=>{const v=prompt('Notun task');if(v){S.tasks=[...S.tasks,v];taskDlg();refresh()}}}
+$('#cTask').onclick=taskDlg;
+function setDlg(){modal(`<h3>SETTINGS</h3>
+<label>API key (Gemini ba Anthropic, auto chine nibe)</label><input id="sK" type="password" value="${esc(S.key)}">
+<label>Model (khali rakhle auto: gemini-2.5-flash)</label><input id="sM" value="${esc(S.model)}">
+<label>Tomar naam</label><input id="sN" value="${esc(S.name)}">
+<label>Bhasha (bn = Bangla, en = English)</label><input id="sL" value="${esc(S.lang)}"><br><br>
+<div class="row"><button class="chip" id="sS">SAVE</button><button class="chip" style="--col:#999" onclick="closeModal()">CANCEL</button></div>`);
+  $('#sS').onclick=()=>{S.key=$('#sK').value;S.model=$('#sM').value;S.name=$('#sN').value;S.lang=$('#sL').value.trim().toLowerCase()==='en'?'en':'bn';closeModal()}}
+$('#bSet').onclick=setDlg;
+
+refresh();loadNews(false);if(!S.key)setTimeout(setDlg,400);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
